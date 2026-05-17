@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>💗 Rumi's Heartfelt Garden 💋</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: radial-gradient(circle at 30% 10%, #2b1a2e, #130b1a);
+            min-height: 100vh;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Quicksand', 'Pacifico', cursive, 'Poppins', system-ui;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        /* floating UI */
+        .ui-panel {
+            position: fixed;
+            top: 18px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            z-index: 100;
+            pointer-events: none;
+            padding: 8px 16px;
+        }
+
+        .glass-card {
+            background: rgba(30, 20, 45, 0.6);
+            backdrop-filter: blur(16px);
+            border-radius: 80px;
+            padding: 8px 26px;
+            border: 1px solid rgba(255, 200, 220, 0.7);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3), 0 0 20px rgba(255, 100, 150, 0.5);
+            pointer-events: auto;
+            font-weight: bold;
+            text-align: center;
+            color: #fff0f5;
+            font-family: 'Segoe UI', 'Poppins', sans-serif;
+        }
+
+        .score-card {
+            font-size: 1.8rem;
+            letter-spacing: 1px;
+            background: rgba(45, 25, 55, 0.8);
+        }
+
+        .score-card span {
+            font-size: 2.1rem;
+            color: #ffb7c5;
+            text-shadow: 0 0 6px #ff3f6b;
+            display: inline-block;
+            min-width: 70px;
+        }
+
+        .love-counter {
+            font-size: 1rem;
+            background: rgba(0, 0, 0, 0.55);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #ff92b0, #ff5c8a);
+            border: none;
+            color: #fff1f0;
+            font-weight: bold;
+            padding: 8px 22px;
+            border-radius: 60px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: inherit;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        button:hover {
+            transform: scale(1.02);
+            background: linear-gradient(135deg, #ffadc6, #ff7a9e);
+            box-shadow: 0 0 14px #ff88aa;
+        }
+
+        .dedication {
+            position: fixed;
+            bottom: 16px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #ffe3f0;
+            text-shadow: 0 0 12px #ff4488;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(8px);
+            width: fit-content;
+            margin: 0 auto;
+            padding: 5px 20px;
+            border-radius: 60px;
+            pointer-events: none;
+            z-index: 99;
+            font-family: 'Pacifico', cursive;
+            letter-spacing: 1px;
+        }
+
+        @keyframes subtlePulse {
+            0% {
+                text-shadow: 0 0 2px #ffb7c5;
+            }
+
+            100% {
+                text-shadow: 0 0 14px #ff5c8a;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="ui-panel">
+        <div class="glass-card score-card">
+            💖 MY LOVE 💖 <span id="loveScore">0</span>
+        </div>
+        <div class="glass-card love-counter">
+            🤍❤️😘 collect hearts & kisses 😘❤️🤍
+        </div>
+        <button id="resetButton">🌸 renew our love 🌸</button>
+    </div>
+    <div class="dedication">
+        ✨ for my cutie pattotie  — every heartbeat is yours ✨
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        (function () {
+            // ---------- canvas setup ----------
+            const canvas = document.getElementById('gameCanvas');
+            let ctx = canvas.getContext('2d');
+            let width, height;
+
+            // ---------- game objects ----------
+            let items = [];           // floating collectables (hearts: white/red, kisses)
+            let score = 0;
+            let particles = [];       // burst particles
+            let floatingTexts = [];
+            let ambientSparkles = [];
+            let confettiLoves = [];
+
+            // special milestone effects
+            let milestoneMessage = "";
+            let milestoneTimer = 0;
+
+            // cursor romantic trail
+            let cursorTrail = [];
+            let mouseX = -100, mouseY = -100;
+            let mousePresent = false;
+
+            // item settings
+            const ITEM_COUNT = 18;     // many lovely things floating
+            const TYPES = ['whiteHeart', 'redHeart', 'kiss'];
+
+            // ---- helper functions ----
+            function randomRange(min, max) {
+                return min + Math.random() * (max - min);
+            }
+
+            // ----- Collectable Item Class -----
+            class LoveItem {
+                constructor(x, y, vx, vy, type) {
+                    this.x = x;
+                    this.y = y;
+                    this.vx = vx;
+                    this.vy = vy;
+                    this.type = type;   // 'whiteHeart', 'redHeart', 'kiss'
+                    this.radius = 22;    // hit radius / size
+                    this.angle = Math.random() * Math.PI * 2;
+                    this.wobble = Math.random() * Math.PI * 2;
+                    this.floatPhase = Math.random() * 100;
+                    this.glow = 0.5 + Math.random() * 0.5;
+                }
+
+                update() {
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    // dreamy bounce boundaries
+                    const margin = this.radius + 5;
+                    if (this.x - margin < 0) { this.x = margin; this.vx = -this.vx * 0.96; }
+                    if (this.x + margin > width) { this.x = width - margin; this.vx = -this.vx * 0.96; }
+                    if (this.y - margin < 0) { this.y = margin; this.vy = -this.vy * 0.96; }
+                    if (this.y + margin > height) { this.y = height - margin; this.vy = -this.vy * 0.96; }
+
+                    this.angle += 0.02;
+                    this.wobble += 0.015;
+                    this.glow = 0.7 + Math.sin(Date.now() * 0.005 + this.x) * 0.3;
+                }
+
+                draw(ctx) {
+                    ctx.save();
+                    ctx.shadowBlur = 14 + 4 * this.glow;
+                    ctx.shadowColor = this.type === 'whiteHeart' ? '#fff0f5' : (this.type === 'redHeart' ? '#ff6b8b' : '#ffb3d9');
+                    ctx.translate(this.x, this.y);
+                    const scale = 1 + Math.sin(this.wobble) * 0.06;
+                    ctx.scale(scale, scale);
+
+                    if (this.type === 'whiteHeart') {
+                        this.drawHeartShape(ctx, '#ffffff', '#ffe0f0');
+                    } else if (this.type === 'redHeart') {
+                        this.drawHeartShape(ctx, '#ff3366', '#ff8aaa');
+                    } else { // kiss emoji (💋😘)
+                        this.drawKissEmoji(ctx);
+                    }
+                    ctx.restore();
+                }
+
+                drawHeartShape(ctx, mainColor, lightColor) {
+                    // beautiful heart path
+                    const size = this.radius * 0.9;
+                    ctx.beginPath();
+                    for (let t = 0; t <= Math.PI * 2; t += 0.1) {
+                        // parametric heart: x = 16*sin(t)^3, y = 13cos(t)-5 cos(2t)-2cos(3t)-cos(4t)
+                        let xScaled = 16 * Math.pow(Math.sin(t), 3);
+                        let yScaled = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+                        let px = xScaled * (size / 28);
+                        let py = -yScaled * (size / 28);
+                        if (t === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    const grad = ctx.createLinearGradient(-size / 2, -size / 3, size / 2, size / 2);
+                    grad.addColorStop(0, lightColor);
+                    grad.addColorStop(1, mainColor);
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+                    // tiny shine
+                    ctx.fillStyle = 'rgba(255,255,240,0.5)';
+                    ctx.beginPath();
+                    ctx.arc(-size * 0.2, -size * 0.2, size * 0.12, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                drawKissEmoji(ctx) {
+                    // draw cute lipstick kiss mark + emoji
+                    const size = this.radius * 1.1;
+                    ctx.font = `${Math.floor(size * 1.4)}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.shadowBlur = 12;
+                    // alternate between 😘 and 💋 for variety
+                    const kissSymbol = Math.sin(Date.now() * 0.01 + this.x) > 0 ? '😘' : '💋';
+                    ctx.fillStyle = '#ff99bb';
+                    ctx.fillText(kissSymbol, 0, 0);
+                    // add little floating hearts around kiss
+                    ctx.font = `${Math.floor(size * 0.7)}px "Segoe UI Emoji"`;
+                    ctx.fillStyle = '#ffb3c6';
+                    ctx.fillText('❤️', -12, -12);
+                    ctx.fillText('🤍', 12, -8);
+                }
+            }
+
+            // ---- particle systems ----
+            function addLoveBurst(x, y, typeColor = 'pink') {
+                const count = 16 + Math.floor(Math.random() * 12);
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 1 + Math.random() * 3;
+                    const vx = Math.cos(angle) * speed;
+                    const vy = Math.sin(angle) * speed;
+                    let color = `hsl(${330 + Math.random() * 40}, 100%, 70%)`;
+                    if (typeColor === 'white') color = `hsl(0, 0%, 90%)`;
+                    if (typeColor === 'red') color = `hsl(345, 90%, 65%)`;
+                    particles.push({
+                        x: x, y: y, vx: vx, vy: vy, life: 0.9,
+                        size: 2 + Math.random() * 7,
+                        color: color
+                    });
+                }
+                // also add little heart emoji particles
+                for (let i = 0; i < 5; i++) {
+                    particles.push({
+                        x: x + (Math.random() - 0.5) * 15, y: y + (Math.random() - 0.5) * 15,
+                        vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 2) * 1.5,
+                        life: 0.8, size: 8, isEmoji: true, emoji: Math.random() > 0.5 ? '❤️' : '🤍'
+                    });
+                }
+            }
+
+            function addFloatingLoveText(x, y, text) {
+                floatingTexts.push({
+                    x: x, y: y, text: text, life: 1.0, vy: -1.5, vx: (Math.random() - 0.5) * 0.5
+                });
+            }
+
+            function addCelebrationKissRain(x, y) {
+                for (let i = 0; i < 40; i++) {
+                    confettiLoves.push({
+                        x: x + (Math.random() - 0.5) * 140,
+                        y: y + (Math.random() - 0.5) * 100,
+                        vx: (Math.random() - 0.5) * 3,
+                        vy: (Math.random() - 2) * 2.5,
+                        life: 1.2,
+                        type: Math.random() > 0.6 ? '😘' : '💋',
+                        size: 16 + Math.random() * 12
+                    });
+                }
+            }
+
+            // ---- collect logic: click/tap on items ----
+            function handleCollect(clickX, clickY) {
+                let collectedIdx = -1;
+                let minDist = 38; // touch radius
+                for (let i = 0; i < items.length; i++) {
+                    const item = items[i];
+                    const dx = item.x - clickX;
+                    const dy = item.y - clickY;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        collectedIdx = i;
+                    }
+                }
+                if (collectedIdx !== -1) {
+                    const collected = items[collectedIdx];
+                    const pointValue = 1;
+                    score += pointValue;
+                    updateScoreUI();
+
+                    // special burst based on type
+                    let burstColor = 'pink';
+                    if (collected.type === 'whiteHeart') burstColor = 'white';
+                    if (collected.type === 'redHeart') burstColor = 'red';
+                    addLoveBurst(collected.x, collected.y, burstColor);
+                    let loveText = '';
+                    if (collected.type === 'whiteHeart') loveText = '🤍 +1 Love 🤍';
+                    else if (collected.type === 'redHeart') loveText = '❤️ +1 Kiss ❤️';
+                    else loveText = '😘 +1 Sweetness 😘';
+                    addFloatingLoveText(collected.x, collected.y - 15, loveText);
+
+                    // remove collected, add a new love item (preserve total count)
+                    items.splice(collectedIdx, 1);
+                    items.push(createRandomLoveItem());
+
+                    // milestone messages + extra effects
+                    if (score % 8 === 0 && score > 0) {
+                        milestoneMessage = `💞 My Everything, you make my heart dance! ${score} loves 💞`;
+                        milestoneTimer = 70;
+                        addCelebrationKissRain(collected.x, collected.y);
+                        for (let i = 0; i < 30; i++) {
+                            particles.push({
+                                x: collected.x + (Math.random() - 0.5) * 70,
+                                y: collected.y + (Math.random() - 0.5) * 60,
+                                vx: (Math.random() - 0.5) * 2.2, vy: (Math.random() - 1.5) * 1.8,
+                                life: 1.0, size: 5, color: `hsl(${Math.random() * 60 + 300}, 90%, 70%)`
+                            });
+                        }
+                    } else if (score === 5 || score === 15 || score === 25) {
+                        milestoneMessage = `✨💋 ${score} little loves for my lil RUMI 💋✨`;
+                        milestoneTimer = 55;
+                        addCelebrationKissRain(collected.x, collected.y);
+                    } else {
+                        // always add some tiny spark
+                        for (let i = 0; i < 6; i++) {
+                            particles.push({
+                                x: collected.x + (Math.random() - 0.5) * 18,
+                                y: collected.y + (Math.random() - 0.5) * 18,
+                                vx: (Math.random() - 0.5) * 1.2,
+                                vy: (Math.random() - 1) * 1,
+                                life: 0.5, size: 2, color: '#ffaacc'
+                            });
+                        }
+                    }
+                    return true;
+                }
+                return false;
+            }
+
+            function createRandomLoveItem() {
+                let margin = 45;
+                let x = margin + Math.random() * (width - margin * 2);
+                let y = margin + Math.random() * (height - margin * 2);
+                let vx = (Math.random() - 0.5) * 1.0;
+                let vy = (Math.random() - 0.5) * 1.0;
+                let type = TYPES[Math.floor(Math.random() * TYPES.length)];
+                return new LoveItem(x, y, vx, vy, type);
+            }
+
+            function initItems() {
+                let arr = [];
+                for (let i = 0; i < ITEM_COUNT; i++) {
+                    arr.push(createRandomLoveItem());
+                }
+                return arr;
+            }
+
+            // background romantic particles (floating dust + hearts)
+            function initAmbient() {
+                ambientSparkles = [];
+                for (let i = 0; i < 150; i++) {
+                    ambientSparkles.push({
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        radius: 1 + Math.random() * 3,
+                        alpha: 0.2 + Math.random() * 0.5,
+                        vx: (Math.random() - 0.5) * 0.2,
+                        vy: (Math.random() - 0.5) * 0.15,
+                        color: `hsla(${340 + Math.random() * 30}, 90%, 70%, 0.4)`
+                    });
+                }
+            }
+
+            function updateAmbient() {
+                for (let s of ambientSparkles) {
+                    s.x += s.vx;
+                    s.y += s.vy;
+                    if (s.x < -20) s.x = width + 20;
+                    if (s.x > width + 20) s.x = -20;
+                    if (s.y < -20) s.y = height + 20;
+                    if (s.y > height + 20) s.y = -20;
+                    s.alpha = 0.3 + Math.sin(Date.now() * 0.002 + s.x) * 0.2;
+                }
+            }
+
+            function drawAmbient() {
+                for (let s of ambientSparkles) {
+                    ctx.globalAlpha = s.alpha;
+                    ctx.fillStyle = s.color;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+            }
+
+            // ------ update particles & effects ------
+            function updateEffects() {
+                // particles update
+                for (let i = 0; i < particles.length; i++) {
+                    let p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.life -= 0.02;
+                    if (p.life <= 0) {
+                        particles.splice(i, 1);
+                        i--;
+                    }
+                }
+                for (let i = 0; i < floatingTexts.length; i++) {
+                    let t = floatingTexts[i];
+                    t.x += t.vx || 0;
+                    t.y += t.vy;
+                    t.life -= 0.02;
+                    if (t.life <= 0) floatingTexts.splice(i, 1), i--;
+                }
+                for (let i = 0; i < confettiLoves.length; i++) {
+                    let c = confettiLoves[i];
+                    c.x += c.vx;
+                    c.y += c.vy;
+                    c.vy += 0.08;
+                    c.life -= 0.01;
+                    if (c.life <= 0 || c.y > height + 100) confettiLoves.splice(i, 1), i--;
+                }
+                if (milestoneTimer > 0) milestoneTimer--;
+
+                // cursor trail (romantic)
+                if (mousePresent) {
+                    cursorTrail.push({ x: mouseX, y: mouseY, life: 0.6 });
+                    if (cursorTrail.length > 12) cursorTrail.shift();
+                    for (let t of cursorTrail) t.life -= 0.02;
+                    cursorTrail = cursorTrail.filter(t => t.life > 0);
+                }
+            }
+
+            // ------ drawing all -------
+            function drawBackgroundRomance() {
+                const grad = ctx.createLinearGradient(0, 0, width, height);
+                grad.addColorStop(0, '#241c32');
+                grad.addColorStop(0.5, '#3e2a48');
+                grad.addColorStop(1, '#1f142c');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, width, height);
+                // floating soft orbs
+                for (let i = 0; i < 60; i++) {
+                    ctx.fillStyle = `rgba(255, 200, 220, ${0.03 + Math.sin(Date.now() * 0.001 + i) * 0.02})`;
+                    ctx.beginPath();
+                    ctx.arc((i * 129) % width, (i * 357) % height, 15, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                // draw tiny white & red hearts in background
+                for (let i = 0; i < 40; i++) {
+                    ctx.font = `14px "Segoe UI Emoji"`;
+                    ctx.fillStyle = `rgba(255,255,240,0.15)`;
+                    ctx.fillText(Math.random() > 0.6 ? '❤️' : '🤍', (i * 83) % width, (i * 211) % height);
+                }
+            }
+
+            function drawItems() {
+                for (let item of items) item.draw(ctx);
+            }
+
+            function drawParticlesAndEffects() {
+                for (let p of particles) {
+                    if (p.isEmoji) {
+                        ctx.font = `${Math.floor(p.size)}px "Segoe UI Emoji"`;
+                        ctx.fillStyle = `rgba(255,220,200,${p.life})`;
+                        ctx.fillText(p.emoji, p.x, p.y);
+                    } else {
+                        ctx.globalAlpha = p.life;
+                        ctx.fillStyle = p.color;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size * (0.6 + p.life), 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+                for (let txt of floatingTexts) {
+                    ctx.font = `bold ${20 * (0.6 + txt.life)}px "Segoe UI", "Pacifico", cursive`;
+                    ctx.fillStyle = `rgba(255, 225, 200, ${txt.life})`;
+                    ctx.shadowBlur = 12;
+                    ctx.fillText(txt.text, txt.x - 20, txt.y);
+                }
+                for (let c of confettiLoves) {
+                    ctx.font = `${Math.floor(c.size * (0.7 + c.life * 0.3))}px "Segoe UI Emoji"`;
+                    ctx.fillStyle = `rgba(255, 210, 230, ${c.life})`;
+                    ctx.fillText(c.type, c.x, c.y);
+                }
+                ctx.globalAlpha = 1;
+                ctx.shadowBlur = 0;
+            }
+
+            function drawMilestone() {
+                if (milestoneTimer > 0 && milestoneMessage) {
+                    ctx.font = `bold ${32 - (milestoneTimer / 5)}px "Pacifico", "Segoe UI"`;
+                    ctx.fillStyle = `rgba(255, 220, 240, ${Math.min(1, milestoneTimer / 20)})`;
+                    ctx.shadowBlur = 18;
+                    ctx.textAlign = "center";
+                    ctx.fillText(milestoneMessage, width / 2, height * 0.3);
+                    ctx.textAlign = "left";
+                }
+            }
+
+            function drawCursorRomance() {
+                if (mousePresent && mouseX > 0 && mouseX < width && mouseY > 0 && mouseY < height) {
+                    for (let t of cursorTrail) {
+                        ctx.globalAlpha = t.life * 0.6;
+                        ctx.font = `20px "Segoe UI Emoji"`;
+                        ctx.fillStyle = `#ffb3c6`;
+                        ctx.fillText('❤️', t.x - 8, t.y - 8);
+                        ctx.fillText('🤍', t.x + 2, t.y - 4);
+                    }
+                    ctx.globalAlpha = 0.9;
+                    ctx.beginPath();
+                    ctx.arc(mouseX, mouseY, 12, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 140, 170, 0.2)`;
+                    ctx.fill();
+                    ctx.fillStyle = '#fff0f0';
+                    ctx.font = `26px "Segoe UI Emoji"`;
+                    ctx.fillText('😘', mouseX - 12, mouseY - 10);
+                    ctx.globalAlpha = 1;
+                }
+            }
+
+            // ------ UI update & reset -------
+            function updateScoreUI() {
+                const span = document.getElementById('loveScore');
+                if (span) span.innerText = score;
+            }
+
+            function resetGame() {
+                score = 0;
+                updateScoreUI();
+                items = initItems();
+                particles = [];
+                floatingTexts = [];
+                confettiLoves = [];
+                milestoneMessage = "💖 Forever yours, My Love 💖";
+                milestoneTimer = 70;
+                addCelebrationKissRain(width / 2, height / 2);
+                for (let i = 0; i < 30; i++) addLoveBurst(width / 2 + (Math.random() - 0.5) * 200, height / 2 + (Math.random() - 0.5) * 150, 'pink');
+            }
+
+            // ----- event handlers for mouse/touch ----
+            function getCanvasCoords(e) {
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                let clientX, clientY;
+                if (e.touches) {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                    e.preventDefault();
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                }
+                let canvasX = (clientX - rect.left) * scaleX;
+                let canvasY = (clientY - rect.top) * scaleY;
+                canvasX = Math.min(width, Math.max(0, canvasX));
+                canvasY = Math.min(height, Math.max(0, canvasY));
+                return { x: canvasX, y: canvasY };
+            }
+
+            function onCollectEvent(e) {
+                e.preventDefault();
+                const { x, y } = getCanvasCoords(e);
+                mouseX = x; mouseY = y; mousePresent = true;
+                handleCollect(x, y);
+            }
+
+            function onMouseMove(e) {
+                const { x, y } = getCanvasCoords(e);
+                mouseX = x; mouseY = y; mousePresent = true;
+            }
+            function onMouseLeave() { mousePresent = false; cursorTrail = []; }
+
+            // resize & init
+            function resizeAndResetCanvas() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+                initAmbient();
+                items = initItems();
+                score = 0;
+                updateScoreUI();
+                milestoneMessage = "🤍❤️ catch my heart, Babyyyu! ❤️🤍";
+                milestoneTimer = 60;
+                particles = [];
+                floatingTexts = [];
+                confettiLoves = [];
+            }
+
+            function attachEvents() {
+                canvas.addEventListener('mousedown', onCollectEvent);
+                canvas.addEventListener('touchstart', onCollectEvent, { passive: false });
+                canvas.addEventListener('mousemove', onMouseMove);
+                canvas.addEventListener('mouseleave', onMouseLeave);
+                window.addEventListener('resize', () => resizeAndResetCanvas());
+                document.getElementById('resetButton').addEventListener('click', () => resetGame());
+            }
+
+            // animation loop
+            function animate() {
+                if (!ctx) return;
+                updateEffects();
+                updateAmbient();
+                for (let item of items) item.update();
+                drawBackgroundRomance();
+                drawAmbient();
+                drawItems();
+                drawParticlesAndEffects();
+                drawMilestone();
+                drawCursorRomance();
+                requestAnimationFrame(animate);
+            }
+
+            resizeAndResetCanvas();
+            attachEvents();
+            animate();
+
+            // initial greeting
+            setTimeout(() => {
+                milestoneMessage = "💕 My pretty Jannah , every heartbeat is for you! 💕";
+                milestoneTimer = 80;
+            }, 300);
+        })();
+    </script>
+</body>
+
+</html>
